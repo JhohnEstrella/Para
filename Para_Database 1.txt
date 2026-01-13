@@ -1,0 +1,116 @@
+-- ============================================
+-- Routes Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Routes (
+    route_id INT PRIMARY KEY AUTO_INCREMENT,
+    route_name VARCHAR(100) NOT NULL,
+    description TEXT,
+    base_fare DECIMAL(5,2) DEFAULT 12.00,      -- ₱12 base fare
+    base_distance_km DECIMAL(4,2) DEFAULT 4.00,
+    per_km_rate DECIMAL(4,2) DEFAULT 1.50       -- ₱1.50 per km after base
+);
+
+-- ============================================
+-- Jeepneys Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Jeepneys (
+    jeepney_id INT PRIMARY KEY AUTO_INCREMENT,
+    plate_number VARCHAR(50) UNIQUE,
+    capacity INT DEFAULT 20,
+    current_passengers INT DEFAULT 0,
+    route_id INT,
+    FOREIGN KEY (route_id) REFERENCES Routes(route_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Stops Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Stops (
+    stop_id INT PRIMARY KEY AUTO_INCREMENT,
+    stop_name VARCHAR(100) NOT NULL UNIQUE
+);
+
+-- ============================================
+-- Route_Stops Table 
+-- ============================================
+CREATE TABLE IF NOT EXISTS Route_Stops (
+    route_stop_id INT PRIMARY KEY AUTO_INCREMENT,
+    route_id INT NOT NULL,
+    stop_id INT NOT NULL,
+    stop_order INT NOT NULL,
+    direction ENUM('Inbound', 'Outbound') DEFAULT 'Inbound',
+    FOREIGN KEY (route_id) REFERENCES Routes(route_id) ON DELETE CASCADE,
+    FOREIGN KEY (stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Route_Segments Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Route_Segments (
+    segment_id INT PRIMARY KEY AUTO_INCREMENT,
+    route_id INT NOT NULL,
+    from_stop_id INT NOT NULL,
+    to_stop_id INT NOT NULL,
+    distance_km DECIMAL(5,2) DEFAULT 1.00,
+    FOREIGN KEY (route_id) REFERENCES Routes(route_id) ON DELETE CASCADE,
+    FOREIGN KEY (from_stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE,
+    FOREIGN KEY (to_stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Transfer_Points Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Transfer_Points (
+    transfer_id INT PRIMARY KEY AUTO_INCREMENT,
+    stop_id INT NOT NULL,                       -- the physical stop (e.g., Matina Crossing)
+    from_route_id INT NOT NULL,                 -- current route
+    to_route_id INT NOT NULL,                   -- route to transfer to
+    FOREIGN KEY (stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE,
+    FOREIGN KEY (from_route_id) REFERENCES Routes(route_id) ON DELETE CASCADE,
+    FOREIGN KEY (to_route_id) REFERENCES Routes(route_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Jeepney_Subscribers Table 
+-- ============================================
+CREATE TABLE Jeepney_Subscribers (
+    subscriber_id INT AUTO_INCREMENT PRIMARY KEY,
+    jeepney_id    INT NOT NULL,
+    user_id       INT NOT NULL,
+    subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (jeepney_id) REFERENCES Jeepneys(jeepney_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id)    REFERENCES UserAccounts(user_id)   ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================
+--  User Accounts
+-- ============================================
+CREATE TABLE UserAccounts (
+    user_id   INT AUTO_INCREMENT PRIMARY KEY,
+    username  VARCHAR(50) NOT NULL UNIQUE,
+    password  VARCHAR(100) NOT NULL
+) ENGINE=InnoDB;
+
+-- ============================================
+--  Current Active Session
+-- ============================================
+CREATE TABLE IF NOT EXISTS ActiveSession (
+    session_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    login_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_active_user (user_id)
+);
+
+-- ============================================
+-- Saved Routes
+-- ============================================
+CREATE TABLE Saved_Routes (
+    saved_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    route_data TEXT NOT NULL,
+    saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_user_route (user_id, route_data(500)),
+    FOREIGN KEY (user_id) REFERENCES UserAccounts(user_id) ON DELETE CASCADE
+);
+
+

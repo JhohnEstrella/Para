@@ -1,0 +1,677 @@
+-- ============================================
+-- Routes Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Routes (
+    route_id INT PRIMARY KEY AUTO_INCREMENT,
+    route_name VARCHAR(100) NOT NULL,
+    description TEXT,
+    base_fare DECIMAL(5,2) DEFAULT 12.00,      -- ₱12 base fare
+    base_distance_km DECIMAL(4,2) DEFAULT 4.00,
+    per_km_rate DECIMAL(4,2) DEFAULT 1.50       -- ₱1.50 per km after base
+);
+
+-- ============================================
+-- Jeepneys Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Jeepneys (
+    jeepney_id INT PRIMARY KEY AUTO_INCREMENT,
+    plate_number VARCHAR(50) UNIQUE,
+    capacity INT DEFAULT 20,
+    current_passengers INT DEFAULT 0,
+    route_id INT,
+    FOREIGN KEY (route_id) REFERENCES Routes(route_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Stops Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Stops (
+    stop_id INT PRIMARY KEY AUTO_INCREMENT,
+    stop_name VARCHAR(100) NOT NULL UNIQUE
+);
+
+-- ============================================
+-- Route_Stops Table 
+-- ============================================
+CREATE TABLE IF NOT EXISTS Route_Stops (
+    route_stop_id INT PRIMARY KEY AUTO_INCREMENT,
+    route_id INT NOT NULL,
+    stop_id INT NOT NULL,
+    stop_order INT NOT NULL,
+    direction ENUM('Inbound', 'Outbound') DEFAULT 'Inbound',
+    FOREIGN KEY (route_id) REFERENCES Routes(route_id) ON DELETE CASCADE,
+    FOREIGN KEY (stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Route_Segments Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Route_Segments (
+    segment_id INT PRIMARY KEY AUTO_INCREMENT,
+    route_id INT NOT NULL,
+    from_stop_id INT NOT NULL,
+    to_stop_id INT NOT NULL,
+    distance_km DECIMAL(5,2) DEFAULT 1.00,
+    FOREIGN KEY (route_id) REFERENCES Routes(route_id) ON DELETE CASCADE,
+    FOREIGN KEY (from_stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE,
+    FOREIGN KEY (to_stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Transfer_Points Table
+-- ============================================
+CREATE TABLE IF NOT EXISTS Transfer_Points (
+    transfer_id INT PRIMARY KEY AUTO_INCREMENT,
+    stop_id INT NOT NULL,                       -- the physical stop (e.g., Matina Crossing)
+    from_route_id INT NOT NULL,                 -- current route
+    to_route_id INT NOT NULL,                   -- route to transfer to
+    FOREIGN KEY (stop_id) REFERENCES Stops(stop_id) ON DELETE CASCADE,
+    FOREIGN KEY (from_route_id) REFERENCES Routes(route_id) ON DELETE CASCADE,
+    FOREIGN KEY (to_route_id) REFERENCES Routes(route_id) ON DELETE CASCADE
+);
+
+-- ============================================
+-- Jeepney_Subscribers Table 
+-- ============================================
+CREATE TABLE Jeepney_Subscribers (
+    subscriber_id INT AUTO_INCREMENT PRIMARY KEY,
+    jeepney_id    INT NOT NULL,
+    user_id       INT NOT NULL,
+    subscribed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (jeepney_id) REFERENCES Jeepneys(jeepney_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id)    REFERENCES UserAccounts(user_id)   ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================
+--  User Accounts
+-- ============================================
+CREATE TABLE UserAccounts (
+    user_id   INT AUTO_INCREMENT PRIMARY KEY,
+    username  VARCHAR(50) NOT NULL UNIQUE,
+    password  VARCHAR(100) NOT NULL
+) ENGINE=InnoDB;
+
+-- ============================================
+--  Current Active Session
+-- ============================================
+CREATE TABLE IF NOT EXISTS ActiveSession (
+    session_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    login_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_active_user (user_id)
+);
+
+-- ============================================
+-- Saved Routes
+-- ============================================
+CREATE TABLE Saved_Routes (
+    saved_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    route_data TEXT NOT NULL,
+    saved_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_user_route (user_id, route_data(500)),
+    FOREIGN KEY (user_id) REFERENCES UserAccounts(user_id) ON DELETE CASCADE
+);
+
+
+-- =========================================
+-- FULL JEEPNEY ROUTE DATABASE (MySQL 8)
+-- Includes inbound + outbound for all 19 routes
+-- =========================================
+
+-- 1. ROUTES
+INSERT INTO Routes (route_name, description) VALUES
+('Bago Aplaya Jeepney', 'Covers Bago Aplaya to Ateneo de Davao University Roxas and back'),
+('Bangkal Jeepney', 'Covers Bangkal to Magsaysay Park and back'),
+('Callawa Jeepney', 'Covers Callawa to Ateneo de Davao University and back'),
+('Tigatto Jeepney', 'Covers Tigatto to Ateneo de Davao University and back'),
+('Mandug Jeepney', 'Covers Mandug to Ateneo de Davao University and back'),
+('Obrero Jeepney', 'Covers Victoria Plaza to Bolton and back'),
+('Calinan Jeepney', 'Covers Calinan to Ateneo de Davao University Roxas and back'),
+('Lasang via Buhangin Jeepney', 'Covers Lasang to Ateneo de Davao University and back'),
+('Toril Jeepney', 'Covers Toril to Roxas and back'),
+('Tibungco via Cabaguio Jeepney', 'Covers Tibungco to Roxas Avenue and back'),
+('Catalunan Grande Jeepney', 'Covers Catalunan Grande to Ateneo de Davao University Roxas and back'),
+('Buhangin via Dacudao Jeepney', 'Covers NHA to Uyanguren and back'),
+('Buhangin via JP Laurel Jeepney', 'Covers NHA to CM Recto and back'),
+('Bunawan via Buhangin Jeepney', 'Covers Bunawan to Ateneo de Davao University and back'),
+('Bunawan via Sasa Jeepney', 'Covers Licanan to Ateneo de Davao University and back'),
+('Mintal Jeepney', 'Covers Mintal to Ateneo de Davao University Roxas and back'),
+('Tibungco via Buhangin Jeepney', 'Covers Tibungco to Ateneo de Davao University and back'),
+('Magtuod Jeepney', 'Covers Magtuod to Roxas and back'),
+('Puan Jeepney', 'Covers Puan to Magsaysay Park and back'),
+('Matina Aplaya Jeepney', 'Covers Matina Aplaya to Agdao and back'),
+('Matina Crossing Jeepney', 'Covers Matina Crossing to Magsaysay Park and back'),
+('Matina Pangi Jeepney', 'Covers Matina Pangi to Magsaysay Park and back'),
+('Camp Catitipan via JP Laurel Jeepney', 'Covers La Verna to CM Recto and back');
+
+-- 2. STOPS (Unified lowercase)
+INSERT IGNORE INTO Stops (stop_name) VALUES
+('bago aplaya'), ('coca-cola talomo'), ('puan'), ('ulas'), ('bangkal'),
+('savemore'), ('matina crossing'), ('kawayan avenue'), ('sm ecoland'),
+('john paul ii college of davao'), ('bucana'), ('bolton bridge'), ('boulevard'),
+('roxas'), ('ateneo de davao university roxas'), ('university of mindanao bolton'),
+('ponciano'), ('san pedro'), ('bankerohan'), ('university of mindanao matina'),
+('nccc maa'), ('davao global township'), ('davao memorial park'), ('magsaysay avenue'),
+('uyanguren'), ('dcla'), ('magsaysay park'), ('monteverde'), ('toril'),
+('gmall toril'), ('st. peter college of davao'), ('davao doctor’s hospital'),
+('people’s park'), ('claveria'), ('calinan'), ('holy cross college of calinan'),
+('los amigos park'), ('quarry'), ('tugbok'), ('mintal'), ('vista mall mintal'),
+('holy child college of davao mintal'), ('catalunan pequeno'), ('talomo-puan bypass road'),
+('bangko sentral ng pilipinas'), ('matina aplaya'), ('magallanes'), ('gmall bajada'),
+('holy cross of davao college'), ('callawa'), ('mandug'), ('tigatto'), ('dmma'),
+('panorama suites'), ('nccc buhangin'), ('gaisano citygate'), ('milan'), ('buhangin'),
+('northpoint buhangin'), ('davao city light'), ('davao medical and research center'),
+('aeon towers'), ('redemptorist church'), ('abreeza'), ('victoria plaza'),
+('pryce business park'), ('bajada'), ('bajada suites'), ('jp laurel'),
+('davao mental health park'), ('acacia'), ('kapitan tomas monteverde elementary school'),
+('cm recto'), ('avida towers roxas'), ('lasang'), ('task force davao'), ('bunawan'),
+('tibungco'), ('ktc terminal'), ('sumifru'), ('gaisano grand tibungco'),
+('university of mindanao ilang'), ('ilang'), ('mudiang'), ('holcim'), ('unifrutti'),
+('malagamot'), ('camp panacan'), ('panacan'), ('depot'), ('wilcon depot panacan'),
+('landmark'), ('lyceum of the philippines davao'), ('jose maria college'),
+('santa lucia mall'), ('davao international airport'), ('la verna'), ('catitipan'),
+('camp catitipan'), ('coa regional office'), ('nha'), ('university of southeastern philippines'),
+('obrero'), ('lapu-lapu'), ('sta ana'), ('ponce'), ('cabaguio'), ('agdao flyover'),
+('leon garcia'), ('dswd 11'), ('chavez'), ('f bangoy'), ('agdao market'),
+('gaisano center davao'), ('marco polo'), ('osmena park');
+
+-- 3. JEEPNEYS (one per route)
+INSERT INTO Jeepneys (plate_number, capacity, route_id) VALUES
+('ABC-123', 20, 1),
+('XYZ-789', 20, 2),
+('AAA-111', 20, 3),
+('BBB-222', 20, 4),
+('CCC-333', 20, 5),
+('DDD-444', 20, 6),
+('EEE-555', 20, 7),
+('FFF-666', 20, 8),
+('GGG-777', 20, 9),
+('HHH-888', 20, 10),
+('III-999', 20, 11),
+('JJJ-101', 20, 12),
+('KKK-202', 20, 13),
+('LLL-303', 20, 14),
+('MMM-404', 20, 15),
+('NNN-505', 20, 16),
+('OOO-606', 20, 17),
+('PPP-707', 20, 18),
+('QQQ-808', 20, 19),
+('RRR-909', 20, 20),
+('SSS-010', 20, 21),
+('TTT-111', 20, 22),
+('UUU-212', 20, 23);
+
+-- 4. ROUTE_STOPS
+-- Each includes inbound + outbound (combined sequence)
+
+-- Route 1: Bago Aplaya
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 1, s.stop_id, seq FROM (VALUES
+  ROW('bago aplaya',1), ROW('coca-cola talomo',2), ROW('puan',3), ROW('ulas',4),
+  ROW('bangkal',5), ROW('savemore',6), ROW('matina crossing',7), ROW('kawayan avenue',8),
+  ROW('sm ecoland',9), ROW('john paul ii college of davao',10), ROW('bucana',11),
+  ROW('bolton bridge',12), ROW('boulevard',13), ROW('roxas',14),
+  ROW('ateneo de davao university roxas',15), ROW('university of mindanao bolton',16),
+  ROW('ponciano',17), ROW('san pedro',18), ROW('bankerohan',19),
+  ROW('university of mindanao matina',20), ROW('nccc maa',21),
+  ROW('davao global township',22), ROW('davao memorial park',23),
+  ROW('kawayan avenue',24), ROW('matina crossing',25), ROW('savemore',26),
+  ROW('bangkal',27), ROW('puan',28), ROW('coca-cola talomo',29),
+  ROW('bago aplaya',30)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 2: Bangkal
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 2, s.stop_id, seq FROM (VALUES
+  ROW('bangkal',1), ROW('savemore',2), ROW('matina crossing',3),
+  ROW('kawayan avenue',4), ROW('sm ecoland',5), ROW('john paul ii college of davao',6),
+  ROW('bucana',7), ROW('bolton bridge',8), ROW('claveria',9),
+  ROW('ateneo de davao university roxas',10), ROW('magsaysay avenue',11),
+  ROW('uyanguren',12), ROW('dcla',13), ROW('magsaysay park',14),
+  ROW('monteverde',15), ROW('uyanguren',16), ROW('magsaysay avenue',17),
+  ROW('university of mindanao bolton',18), ROW('ponciano',19), ROW('san pedro',20),
+  ROW('bankerohan',21), ROW('university of mindanao matina',22),
+  ROW('nccc maa',23), ROW('davao global township',24), ROW('davao memorial park',25),
+  ROW('kawayan avenue',26), ROW('matina crossing',27), ROW('savemore',28),
+  ROW('bangkal',29)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 3: Callawa
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 3, s.stop_id, seq FROM (VALUES
+  ROW('callawa',1), ROW('mandug',2), ROW('tigatto',3), ROW('dmma',4),
+  ROW('panorama suites',5), ROW('nccc buhangin',6), ROW('gaisano citygate',7),
+  ROW('milan',8), ROW('buhangin',9), ROW('northpoint buhangin',10),
+  ROW('davao city light',11), ROW('davao medical and research center',12),
+  ROW('aeon towers',13), ROW('redemptorist church',14), ROW('abreeza',15),
+  ROW('victoria plaza',16), ROW('pryce business park',17), ROW('bajada',18),
+  ROW('bajada suites',19), ROW('jp laurel',20), ROW('gmall bajada',21),
+  ROW('davao mental health park',22), ROW('acacia',23),
+  ROW('kapitan tomas monteverde elementary school',24), ROW('bolton',25),
+  ROW('university of mindanao bolton',26), ROW('cm recto',27),
+  ROW('avida towers roxas',28), ROW('roxas',29),
+  ROW('ateneo de davao university',30), ROW('davao mental health park',31),
+  ROW('gmall bajada',32), ROW('jp laurel',33), ROW('bajada suites',34),
+  ROW('bajada',35), ROW('pryce business park',36), ROW('victoria plaza',37),
+  ROW('abreeza',38), ROW('redemptorist church',39), ROW('aeon towers',40),
+  ROW('davao medical and research center',41), ROW('davao city light',42),
+  ROW('northpoint buhangin',43), ROW('buhangin',44), ROW('milan',45),
+  ROW('gaisano citygate',46), ROW('nccc buhangin',47), ROW('panorama suites',48),
+  ROW('dmma',49), ROW('tigatto',50), ROW('mandug',51), ROW('callawa',52)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 4: Tigatto
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 4, s.stop_id, seq FROM (VALUES
+  ROW('tigatto',1), ROW('dmma',2), ROW('panorama suites',3),
+  ROW('nccc buhangin',4), ROW('gaisano citygate',5), ROW('milan',6),
+  ROW('buhangin',7), ROW('northpoint buhangin',8), ROW('davao city light',9),
+  ROW('davao medical and research center',10), ROW('aeon towers',11),
+  ROW('redemptorist church',12), ROW('abreeza',13), ROW('victoria plaza',14),
+  ROW('pryce business park',15), ROW('bajada',16), ROW('bajada suites',17),
+  ROW('jp laurel',18), ROW('gmall bajada',19), ROW('davao mental health park',20),
+  ROW('acacia',21), ROW('kapitan tomas monteverde elementary school',22),
+  ROW('bolton',23), ROW('university of mindanao bolton',24), ROW('cm recto',25),
+  ROW('avida towers roxas',26), ROW('roxas',27), ROW('ateneo de davao university',28),
+  ROW('davao mental health park',29), ROW('gmall bajada',30), ROW('jp laurel',31),
+  ROW('bajada suites',32), ROW('bajada',33), ROW('pryce business park',34),
+  ROW('victoria plaza',35), ROW('abreeza',36), ROW('redemptorist church',37),
+  ROW('aeon towers',38), ROW('davao medical and research center',39),
+  ROW('davao city light',40), ROW('northpoint buhangin',41), ROW('buhangin',42),
+  ROW('milan',43), ROW('gaisano citygate',44), ROW('nccc buhangin',45),
+  ROW('panorama suites',46), ROW('dmma',47), ROW('tigatto',48)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 5: Mandug
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 5, s.stop_id, seq FROM (VALUES
+  ROW('mandug',1), ROW('tigatto',2), ROW('dmma',3), ROW('panorama suites',4),
+  ROW('nccc buhangin',5), ROW('gaisano citygate',6), ROW('milan',7),
+  ROW('buhangin',8), ROW('northpoint buhangin',9), ROW('davao city light',10),
+  ROW('davao medical and research center',11), ROW('aeon towers',12),
+  ROW('redemptorist church',13), ROW('abreeza',14), ROW('victoria plaza',15),
+  ROW('pryce business park',16), ROW('bajada',17), ROW('bajada suites',18),
+  ROW('jp laurel',19), ROW('gmall bajada',20), ROW('davao mental health park',21),
+  ROW('acacia',22), ROW('kapitan tomas monteverde elementary school',23),
+  ROW('bolton',24), ROW('university of mindanao bolton',25), ROW('cm recto',26),
+  ROW('avida towers roxas',27), ROW('roxas',28), ROW('ateneo de davao university',29),
+  ROW('davao mental health park',30), ROW('gmall bajada',31), ROW('jp laurel',32),
+  ROW('bajada suites',33), ROW('bajada',34), ROW('pryce business park',35),
+  ROW('victoria plaza',36), ROW('abreeza',37), ROW('redemptorist church',38),
+  ROW('aeon towers',39), ROW('davao medical and research center',40),
+  ROW('davao city light',41), ROW('northpoint buhangin',42), ROW('buhangin',43),
+  ROW('milan',44), ROW('gaisano citygate',45), ROW('nccc buhangin',46),
+  ROW('panorama suites',47), ROW('dmma',48), ROW('tigatto',49), ROW('mandug',50)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 6: Obrero
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 6, s.stop_id, seq FROM (VALUES
+  ROW('victoria plaza',1), ROW('abreeza',2), ROW('gaisano mall of davao',3),
+  ROW('sta ana',4), ROW('bolton',5), ROW('roxas',6), ROW('cm recto',7),
+  ROW('gaisano mall of davao',8), ROW('abreeza',9), ROW('victoria plaza',10)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 7: Calinan
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 7, s.stop_id, seq FROM (VALUES
+  ROW('calinan',1), ROW('holy cross college of calinan',2), ROW('los amigos park',3),
+  ROW('quarry',4), ROW('tugbok',5), ROW('mintal',6), ROW('vista mall mintal',7),
+  ROW('holy child college of davao mintal',8), ROW('catalunan pequeno',9),
+  ROW('talomo-puan bypass road',10), ROW('bangkal',11), ROW('savemore',12),
+  ROW('matina crossing',13), ROW('kawayan avenue',14), ROW('sm ecoland',15),
+  ROW('john paul ii college of davao',16), ROW('bucana',17), ROW('bolton bridge',18),
+  ROW('boulevard',19), ROW('roxas',20), ROW('ateneo de davao university roxas',21),
+  ROW('bangko sentral ng pilipinas',22), ROW('davao doctor’s hospital',23),
+  ROW('bankerohan',24), ROW('university of mindanao matina',25), ROW('nccc maa',26),
+  ROW('davao memorial park',27), ROW('davao global township',28),
+  ROW('kawayan avenue',29), ROW('matina crossing',30), ROW('savemore',31),
+  ROW('bangkal',32), ROW('talomo-puan bypass road',33), ROW('catalunan pequeno',34),
+  ROW('holy child college of davao mintal',35), ROW('vista mall mintal',36),
+  ROW('mintal',37), ROW('tugbok',38), ROW('quarry',39), ROW('los amigos park',40),
+  ROW('holy cross college of calinan',41), ROW('calinan',42)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 8: Lasang via Buhangin
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 8, s.stop_id, seq FROM (VALUES
+  ROW('lasang',1), ROW('task force davao',2), ROW('bunawan',3), ROW('tibungco',4),
+  ROW('ktc terminal',5), ROW('sumifru',6), ROW('gaisano grand tibungco',7),
+  ROW('university of mindanao ilang',8), ROW('ilang',9), ROW('mudiang',10),
+  ROW('holcim',11), ROW('unifrutti',12), ROW('malagamot',13), ROW('camp panacan',14),
+  ROW('panacan',15), ROW('depot',16), ROW('wilcon depot panacan',17),
+  ROW('landmark',18), ROW('lyceum of the philippines davao',19),
+  ROW('jose maria college',20), ROW('santa lucia mall',21),
+  ROW('davao international airport',22), ROW('la verna',23), ROW('catitipan',24),
+  ROW('camp catitipan',25), ROW('coa regional office',26), ROW('nha',27),
+  ROW('milan',28), ROW('buhangin',29), ROW('dacudao',30),
+  ROW('university of southeastern philippines',31), ROW('obrero',32),
+  ROW('lapu-lapu',33), ROW('sta ana',34), ROW('magsaysay',35),
+  ROW('ponce',36), ROW('roxas',37), ROW('ateneo de davao university',38),
+  ROW('davao mental health park',39), ROW('gmall bajada',40), ROW('jp laurel',41),
+  ROW('bajada suites',42), ROW('bajada',43), ROW('pryce business park',44),
+  ROW('victoria plaza',45), ROW('abreeza',46), ROW('redemptorist church',47),
+  ROW('aeon towers',48), ROW('davao medical and research center',49),
+  ROW('davao city light',50), ROW('northpoint buhangin',51), ROW('buhangin',52),
+  ROW('milan',53), ROW('nha',54), ROW('coa regional office',55),
+  ROW('camp catitipan',56), ROW('catitipan',57), ROW('la verna',58),
+  ROW('davao international airport',59), ROW('santa lucia mall',60),
+  ROW('jose maria college',61), ROW('lyceum of the philippines davao',62),
+  ROW('landmark',63), ROW('wilcon depot panacan',64), ROW('depot',65),
+  ROW('panacan',66), ROW('camp panacan',67), ROW('malagamot',68),
+  ROW('unifrutti',69), ROW('holcim',70), ROW('mudiang',71), ROW('ilang',72),
+  ROW('university of mindanao ilang',73), ROW('gaisano grand tibungco',74),
+  ROW('sumifru',75), ROW('ktc terminal',76), ROW('tibungco',77), ROW('bunawan',78),
+  ROW('task force davao',79), ROW('lasang',80)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 9: Toril
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 9, s.stop_id, seq FROM (VALUES
+  ROW('toril',1), ROW('gmall toril',2), ROW('st. peter college of davao',3),
+  ROW('bago aplaya',4), ROW('coca-cola talomo',5), ROW('puan',6), ROW('ulas',7),
+  ROW('bangkal',8), ROW('savemore',9), ROW('matina crossing',10),
+  ROW('kawayan avenue',11), ROW('davao global township',12),
+  ROW('davao memorial park',13), ROW('nccc maa',14),
+  ROW('university of mindanao matina',15), ROW('bankerohan',16),
+  ROW('davao doctor’s hospital',17), ROW('people’s park',18),
+  ROW('university of mindanao bolton',19), ROW('claveria',20),
+  ROW('ateneo de davao university roxas',21), ROW('roxas',22),
+  ROW('boulevard',23), ROW('bolton bridge',24), ROW('bucana',25),
+  ROW('john paul ii college of davao',26), ROW('sm ecoland',27),
+  ROW('kawayan avenue',28), ROW('matina crossing',29), ROW('savemore',30),
+  ROW('bangkal',31), ROW('puan',32), ROW('coca-cola talomo',33),
+  ROW('bago aplaya',34), ROW('st. peter college of davao',35), ROW('gmall toril',36),
+  ROW('toril',37)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 10: Tibungco via Cabaguio
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 10, s.stop_id, seq FROM (VALUES
+  ROW('tibungco',1), ROW('ilang',2), ROW('panacan',3), ROW('sasa',4),
+  ROW('cabaguio',5), ROW('agdao',6), ROW('sta ana',7), ROW('roxas',8),
+  ROW('sta ana',9), ROW('agdao',10), ROW('cabaguio',11), ROW('sasa',12),
+  ROW('panacan',13), ROW('ilang',14), ROW('tibungco',15)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 11: Catalunan Grande
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 11, s.stop_id, seq FROM (VALUES
+  ROW('catalunan grande',1), ROW('bangkal',2), ROW('savemore',3),
+  ROW('matina crossing',4), ROW('kawayan avenue',5), ROW('sm ecoland',6),
+  ROW('john paul ii college of davao',7), ROW('bucana',8), ROW('bolton bridge',9),
+  ROW('claveria',10), ROW('ateneo de davao university roxas',11),
+  ROW('university of mindanao bolton',12), ROW('ponciano',13), ROW('san pedro',14),
+  ROW('bankerohan',15), ROW('university of mindanao matina',16),
+  ROW('nccc maa',17), ROW('davao memorial park',18), ROW('davao global township',19),
+  ROW('kawayan avenue',20), ROW('matina crossing',21), ROW('savemore',22),
+  ROW('bangkal',23), ROW('catalunan grande',24)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 12: Buhangin via Dacudao
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 12, s.stop_id, seq FROM (VALUES
+  ROW('nha',1), ROW('milan',2), ROW('buhangin',3), ROW('dacudao',4),
+  ROW('cabaguio',5), ROW('agdao flyover',6), ROW('leon garcia',7),
+  ROW('magsaysay park',8), ROW('dcla',9), ROW('uyanguren',10),
+  ROW('dswd 11',11), ROW('chavez',12), ROW('sta ana',13), ROW('f bangoy',14),
+  ROW('lapu-lapu',15), ROW('agdao market',16), ROW('cabaguio',17),
+  ROW('dacudao',18), ROW('buhangin',19), ROW('milan',20), ROW('nha',21)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 13: Buhangin via JP Laurel
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 13, s.stop_id, seq FROM (VALUES
+  ROW('nha',1), ROW('milan',2), ROW('buhangin',3), ROW('northpoint buhangin',4),
+  ROW('davao city light',5), ROW('davao medical and research center',6),
+  ROW('aeon towers',7), ROW('redemptorist church',8), ROW('abreeza',9),
+  ROW('victoria plaza',10), ROW('pryce business park',11), ROW('bajada',12),
+  ROW('bajada suites',13), ROW('jp laurel',14), ROW('gmall bajada',15),
+  ROW('quirino',16), ROW('davao doctors hospital',17), ROW('bankerohan',18),
+  ROW('bankerohan market',19), ROW('magallanes',20), ROW('osmena park',21),
+  ROW('cm recto',22), ROW('gaisano center davao',23), ROW('avida towers davao',24),
+  ROW('marco polo',25), ROW('roxas',26), ROW('ateneo de davao university',27),
+  ROW('davao mental health park',28), ROW('gmall bajada',29), ROW('jp laurel',30),
+  ROW('bajada suites',31), ROW('bajada',32), ROW('pryce business park',33),
+  ROW('victoria plaza',34), ROW('abreeza',35), ROW('redemptorist church',36),
+  ROW('aeon towers',37), ROW('davao medical and research center',38),
+  ROW('davao city light',39), ROW('northpoint buhangin',40), ROW('buhangin',41),
+  ROW('milan',42), ROW('nha',43)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 14: Bunawan via Buhangin
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 14, s.stop_id, seq FROM (VALUES
+  ROW('bunawan',1), ROW('tibungco',2), ROW('ktc terminal',3), ROW('sumifru',4),
+  ROW('gaisano grand tibungco',5), ROW('university of mindanao ilang',6),
+  ROW('ilang',7), ROW('mudiang',8), ROW('holcim',9), ROW('unifrutti',10),
+  ROW('malagamot',11), ROW('camp panacan',12), ROW('panacan',13), ROW('depot',14),
+  ROW('wilcon depot panacan',15), ROW('landmark',16),
+  ROW('lyceum of the philippines davao',17), ROW('jose maria college',18),
+  ROW('santa lucia mall',19), ROW('davao international airport',20),
+  ROW('la verna',21), ROW('catitipan',22), ROW('camp catitipan',23),
+  ROW('coa regional office',24), ROW('nha',25), ROW('milan',26),
+  ROW('buhangin',27), ROW('dacudao',28), ROW('university of southeastern philippines',29),
+  ROW('obrero',30), ROW('lapu-lapu',31), ROW('sta ana',32), ROW('magsaysay',33),
+  ROW('ponce',34), ROW('roxas',35), ROW('ateneo de davao university',36),
+  ROW('davao mental health park',37), ROW('gmall bajada',38), ROW('jp laurel',39),
+  ROW('bajada suites',40), ROW('bajada',41), ROW('pryce business park',42),
+  ROW('victoria plaza',43), ROW('abreeza',44), ROW('redemptorist church',45),
+  ROW('aeon towers',46), ROW('davao medical and research center',47),
+  ROW('davao city light',48), ROW('northpoint buhangin',49), ROW('buhangin',50),
+  ROW('milan',51), ROW('nha',52), ROW('coa regional office',53),
+  ROW('camp catitipan',54), ROW('catitipan',55), ROW('la verna',56),
+  ROW('davao international airport',57), ROW('santa lucia mall',58),
+  ROW('jose maria college',59), ROW('lyceum of the philippines davao',60),
+  ROW('landmark',61), ROW('wilcon depot panacan',62), ROW('depot',63),
+  ROW('panacan',64), ROW('camp panacan',65), ROW('malagamot',66),
+  ROW('unifrutti',67), ROW('holcim',68), ROW('mudiang',69), ROW('ilang',70),
+  ROW('university of mindanao ilang',71), ROW('gaisano grand tibungco',72),
+  ROW('sumifru',73), ROW('ktc terminal',74), ROW('tibungco',75), ROW('bunawan',76)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 15: Bunawan via Sasa
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 15, s.stop_id, seq FROM (VALUES
+  ROW('licanan',1), ROW('bunawan',2), ROW('panacan',3), ROW('sasa',4),
+  ROW('lanang',5), ROW('roxas',6), ROW('ateneo de davao university',7),
+  ROW('roxas',8), ROW('lanang',9), ROW('sasa',10), ROW('panacan',11),
+  ROW('bunawan',12), ROW('licanan',13)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 16: Mintal
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 16, s.stop_id, seq FROM (VALUES
+  ROW('mintal',1), ROW('vista mall mintal',2), ROW('holy child college of davao mintal',3),
+  ROW('catalunan pequeno',4), ROW('talomo-puan bypass road',5), ROW('bangkal',6),
+  ROW('savemore',7), ROW('matina crossing',8), ROW('kawayan avenue',9),
+  ROW('sm ecoland',10), ROW('john paul ii college of davao',11), ROW('bucana',12),
+  ROW('bolton bridge',13), ROW('boulevard',14), ROW('roxas',15),
+  ROW('ateneo de davao university roxas',16), ROW('bangko sentral ng pilipinas',17),
+  ROW('davao doctor’s hospital',18), ROW('bankerohan',19),
+  ROW('university of mindanao matina',20), ROW('nccc maa',21),
+  ROW('davao memorial park',22), ROW('davao global township',23),
+  ROW('kawayan avenue',24), ROW('matina crossing',25), ROW('savemore',26),
+  ROW('bangkal',27), ROW('talomo-puan bypass road',28), ROW('catalunan pequeno',29),
+  ROW('holy child college of davao mintal',30), ROW('vista mall mintal',31),
+  ROW('mintal',32)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 17: Tibungco via Buhangin
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 17, s.stop_id, seq FROM (VALUES
+  ROW('tibungco',1), ROW('ilang',2), ROW('buhangin',3), ROW('roxas',4),
+  ROW('ateneo de davao university',5), ROW('roxas',6), ROW('buhangin',7),
+  ROW('ilang',8), ROW('tibungco',9)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 18: Magtuod
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 18, s.stop_id, seq FROM (VALUES
+  ROW('magtuod',1), ROW('maa',2), ROW('bankerohan',3), ROW('bolton',4),
+  ROW('roxas',5), ROW('bankerohan',6), ROW('maa',7), ROW('magtuod',8)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 19: Puan
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 19, s.stop_id, seq FROM (VALUES
+  ROW('puan',1), ROW('ulas',2), ROW('bangkal',3), ROW('savemore',4),
+  ROW('matina crossing',5), ROW('kawayan avenue',6), ROW('sm ecoland',7),
+  ROW('john paul ii college of davao',8), ROW('bucana',9), ROW('bolton bridge',10),
+  ROW('claveria',11), ROW('ateneo de davao university roxas',12),
+  ROW('magsaysay avenue',13), ROW('uyanguren',14), ROW('dcla',15),
+  ROW('magsaysay park',16), ROW('monteverde',17), ROW('uyanguren',18),
+  ROW('magsaysay avenue',19), ROW('university of mindanao bolton',20),
+  ROW('ponciano',21), ROW('san pedro',22), ROW('bankerohan',23),
+  ROW('university of mindanao matina',24), ROW('nccc maa',25),
+  ROW('davao memorial park',26), ROW('davao global township',27),
+  ROW('kawayan avenue',28), ROW('matina crossing',29), ROW('savemore',30),
+  ROW('bangkal',31), ROW('ulas',32), ROW('puan',33)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 20: Matina Aplaya
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 20, s.stop_id, seq FROM (VALUES
+  ROW('matina aplaya',1), ROW('matina crossing',2), ROW('kawayan avenue',3),
+  ROW('davao global township',4), ROW('davao memorial park',5), ROW('nccc maa',6),
+  ROW('university of mindanao matina',7), ROW('bankerohan',8), ROW('magallanes',9),
+  ROW('claveria',10), ROW('ateneo de davao university roxas',11),
+  ROW('magsaysay avenue',12), ROW('uyanguren',13), ROW('dcla',14),
+  ROW('magsaysay park',15), ROW('sta ana port',16),
+  ROW('university of mindanao technical school',17), ROW('agdao',18),
+  ROW('sta ana port',19), ROW('magsaysay park',20), ROW('dcla',21),
+  ROW('uyanguren',22), ROW('magsaysay avenue',23), ROW('university of mindanao bolton',24),
+  ROW('san pedro',25), ROW('bankerohan',26), ROW('university of mindanao matina',27),
+  ROW('nccc maa',28), ROW('davao memorial park',29), ROW('davao global township',30),
+  ROW('kawayan avenue',31), ROW('matina crossing',32), ROW('matina aplaya',33)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 21: Matina Crossing
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 21, s.stop_id, seq FROM (VALUES
+  ROW('matina crossing',1), ROW('kawayan avenue',2), ROW('davao global township',3),
+  ROW('davao memorial park',4), ROW('nccc maa',5), ROW('university of mindanao matina',6),
+  ROW('bankerohan',7), ROW('magallanes',8), ROW('boulevard',9), ROW('magsaysay park',10),
+  ROW('dcla',11), ROW('uyanguren',12), ROW('magsaysay avenue',13),
+  ROW('university of mindanao bolton',14), ROW('san pedro',15), ROW('bankerohan',16),
+  ROW('university of mindanao matina',17), ROW('nccc maa',18),
+  ROW('davao memorial park',19), ROW('davao global township',20),
+  ROW('kawayan avenue',21), ROW('matina crossing',22)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 22: Matina Pangi
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 22, s.stop_id, seq FROM (VALUES
+  ROW('matina pangi',1), ROW('matina crossing',2), ROW('kawayan avenue',3),
+  ROW('davao global township',4), ROW('davao memorial park',5), ROW('nccc maa',6),
+  ROW('university of mindanao matina',7), ROW('bankerohan',8),
+  ROW('davao doctor’s hospital',9), ROW('gmall bajada',10),
+  ROW('holy cross of davao college',11), ROW('uyanguren',12), ROW('dcla',13),
+  ROW('magsaysay park',14), ROW('boulevard',15), ROW('san pedro',16),
+  ROW('bankerohan',17), ROW('university of mindanao matina',18),
+  ROW('nccc maa',19), ROW('davao memorial park',20), ROW('davao global township',21),
+  ROW('kawayan avenue',22), ROW('matina crossing',23), ROW('matina pangi',24)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Route 23: Camp Catitipan via JP Laurel
+INSERT INTO Route_Stops (route_id, stop_id, stop_order)
+SELECT 23, s.stop_id, seq FROM (VALUES
+  ROW('la verna',1), ROW('catitipan',2), ROW('camp catitipan',3),
+  ROW('coa regional office',4), ROW('nha',5), ROW('milan',6), ROW('buhangin',7),
+  ROW('northpoint buhangin',8), ROW('davao city light',9),
+  ROW('davao medical and research center',10), ROW('aeon towers',11),
+  ROW('redemptorist church',12), ROW('abreeza',13), ROW('victoria plaza',14),
+  ROW('pryce business park',15), ROW('bajada',16), ROW('bajada suites',17),
+  ROW('jp laurel',18), ROW('gmall bajada',19), ROW('davao mental health park',20),
+  ROW('acacia',21), ROW('kapitan tomas monteverde elementary school',22),
+  ROW('bolton',23), ROW('university of mindanao bolton',24), ROW('cm recto',25),
+  ROW('gaisano center davao',26), ROW('avida towers davao',27),
+  ROW('marco polo',28), ROW('roxas',29), ROW('ateneo de davao university',30),
+  ROW('davao mental health park',31), ROW('gmall bajada',32), ROW('jp laurel',33),
+  ROW('bajada suites',34), ROW('bajada',35), ROW('pryce business park',36),
+  ROW('victoria plaza',37), ROW('abreeza',38), ROW('redemptorist church',39),
+  ROW('aeon towers',40), ROW('davao medical and research center',41),
+  ROW('davao city light',42), ROW('northpoint buhangin',43), ROW('buhangin',44),
+  ROW('milan',45), ROW('nha',46), ROW('coa regional office',47),
+  ROW('camp catitipan',48), ROW('catitipan',49), ROW('la verna',50)
+) AS t(stop_name, seq)
+JOIN Stops s ON s.stop_name = t.stop_name;
+
+-- Insert Transfer Points for Matina Crossing
+INSERT INTO Transfer_Points (stop_id, from_route_id, to_route_id)
+SELECT s.stop_id, r1.route_id, r2.route_id
+FROM Stops s
+CROSS JOIN Routes r1
+CROSS JOIN Routes r2
+WHERE s.stop_name = 'matina crossing'
+  AND r1.route_id IN (1, 2, 7, 9, 11, 16, 19, 20, 21, 22)
+  AND r2.route_id IN (1, 2, 7, 9, 11, 16, 19, 20, 21, 22)
+  AND r1.route_id != r2.route_id
+  AND EXISTS (
+    SELECT 1 FROM Route_Stops rs1 WHERE rs1.route_id = r1.route_id AND rs1.stop_id = s.stop_id
+  )
+  AND EXISTS (
+    SELECT 1 FROM Route_Stops rs2 WHERE rs2.route_id = r2.route_id AND rs2.stop_id = s.stop_id
+  );
+
+-- Insert Transfer Points for Roxas
+INSERT INTO Transfer_Points (stop_id, from_route_id, to_route_id)
+SELECT s.stop_id, r1.route_id, r2.route_id
+FROM Stops s
+CROSS JOIN Routes r1
+CROSS JOIN Routes r2
+WHERE s.stop_name = 'roxas'
+  AND r1.route_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 23)
+  AND r2.route_id IN (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16, 17, 18, 19, 20, 23)
+  AND r1.route_id != r2.route_id
+  AND EXISTS (
+    SELECT 1 FROM Route_Stops rs1 WHERE rs1.route_id = r1.route_id AND rs1.stop_id = s.stop_id
+  )
+  AND EXISTS (
+    SELECT 1 FROM Route_Stops rs2 WHERE rs2.route_id = r2.route_id AND rs2.stop_id = s.stop_id
+  );
+
+-- Insert Transfer Points for GMall Bajada
+INSERT INTO Transfer_Points (stop_id, from_route_id, to_route_id)
+SELECT s.stop_id, r1.route_id, r2.route_id
+FROM Stops s
+CROSS JOIN Routes r1
+CROSS JOIN Routes r2
+WHERE s.stop_name = 'gmall bajada'
+  AND r1.route_id IN (3, 4, 5, 8, 13, 14, 22, 23)
+  AND r2.route_id IN (3, 4, 5, 8, 13, 14, 22, 23)
+  AND r1.route_id != r2.route_id
+  AND EXISTS (
+    SELECT 1 FROM Route_Stops rs1 WHERE rs1.route_id = r1.route_id AND rs1.stop_id = s.stop_id
+  )
+  AND EXISTS (
+    SELECT 1 FROM Route_Stops rs2 WHERE rs2.route_id = r2.route_id AND rs2.stop_id = s.stop_id
+  );
+
+
+
+
+
